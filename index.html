@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تلوين حرف السين - شاشة كاملة متجاوبة</title>
+    <style>
+        /* استيراد خط Noto Naskh Arabic */
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* إعدادات الشاشة الأساسية */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            min-height: 100vh; 
+            background-color: #f8f9fa;
+            font-family: 'Noto Naskh Arabic', sans-serif;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 50px; 
+        }
+
+        /* شريط الأدوات المجمد في الأعلى */
+        .toolbar-container {
+            position: -webkit-sticky; 
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background-color: rgba(248, 249, 250, 0.95);
+            padding: 10px 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        /* تقسيم شريط الأدوات باحترافية */
+        .toolbar {
+            display: flex;
+            justify-content: space-between; 
+            align-items: center;
+            max-width: 1200px; 
+            margin: 0 auto;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        /* نص السؤال */
+        .question-text {
+            font-size: 38px;
+            font-weight: bold;
+            color: #8bc34a; 
+            -webkit-text-stroke: 1.5px #222; 
+            text-shadow: 2px 4px 6px rgba(0,0,0,0.15); 
+            margin-left: 15px;
+            line-height: 1;
+        }
+
+        /* مجموعة الألوان في المنتصف */
+        .colors-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .color-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .color-btn.active {
+            transform: scale(1.15);
+            border-color: #333;
+        }
+
+        /* زر المسح في اليسار */
+        .reset-btn {
+            font-family: 'Noto Naskh Arabic', sans-serif;
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            box-shadow: 0 3px 8px rgba(255, 71, 87, 0.3);
+            transition: background 0.2s;
+        }
+
+        .reset-btn:hover {
+            background: #ff6b81;
+        }
+
+        /* شبكة البطاقات (نسخة الكمبيوتر الممتازة الخاصة بك) */
+        .cards-grid {
+            flex-grow: 1; 
+            display: grid;
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 20px; 
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .card {
+            position: relative;
+            background-color: white;
+            border: 6px dashed;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden; 
+            box-shadow: 0 6px 15px rgba(0,0,0,0.06);
+            container-type: size; 
+            min-height: 40vh; 
+        }
+
+        .border-green { border-color: #aed581; }
+        .border-blue { border-color: #81d4fa; }
+        .border-orange { border-color: #ffb74d; }
+        .border-pink { border-color: #f48fb1; }
+
+        /* الجانب الأيمن: الكلمات (نسخة الكمبيوتر الخاصة بك) */
+        .word-overlay {
+            position: absolute;
+            width: 65%; 
+            right: 2%; 
+            height: 100%;
+            font-size: min(28cqw, 55cqh); 
+            font-weight: bold;
+            display: flex;
+            align-items: center; 
+            justify-content: center;
+            pointer-events: none; 
+            line-height: 1.3; 
+        }
+
+        /* إضافة المستطيل الوهمي للتحكم باللمس */
+        .word-bounds {
+            display: inline-block;
+            padding: 10px; /* مساحة أمان إضافية حول الكلمة للأطفال */
+        }
+
+        .mask-layer {
+            z-index: 2; 
+            background-color: white; 
+            mix-blend-mode: screen; 
+        }
+        .mask-solid { color: white; }
+        .mask-hollow { color: black; } 
+
+        .text-layer { z-index: 3; }
+        .solid-letter { color: black; }
+        .hollow-letter {
+            color: transparent; 
+            -webkit-text-stroke: 3px black; 
+        }
+
+        /* الجانب الأيسر: الصور (نسخة الكمبيوتر الخاصة بك) */
+        .custom-icon {
+            position: absolute;
+            top: 50%; 
+            transform: translateY(-50%);
+            left: 3%; 
+            object-fit: contain; 
+            z-index: 5; 
+            pointer-events: none;
+            border-radius: 12px;
+            filter: drop-shadow(0 6px 12px rgba(0,0,0,0.25)); 
+        }
+
+        .img-honey { max-width: 28%; max-height: 85%; }
+        .img-fish { 
+            max-width: 35%; 
+            max-height: 80%; 
+            transform: translateY(-50%) scaleX(-1); 
+            left: 2%;
+        }
+        .img-cup { max-width: 28%; max-height: 85%; }
+        .img-majlis { max-width: 32%; max-height: 80%; }
+
+        /* لوحة الرسم */
+        .drawingCanvas {
+            position: absolute;
+            top: 0;
+            right: 0; 
+            width: 75%; 
+            height: 100%;
+            cursor: crosshair;
+            z-index: 1;
+        }
+
+        /* =========================================
+           إعدادات الموبايل 
+           ========================================= */
+        @media (max-width: 768px) {
+            .toolbar {
+                justify-content: center; 
+            }
+            .question-text {
+                font-size: 32px; 
+                width: 100%; 
+                text-align: center;
+                margin-left: 0;
+                margin-bottom: 5px;
+            }
+            .cards-grid {
+                grid-template-columns: 1fr; 
+                gap: 20px;
+                padding: 15px;
+            }
+            
+            /* زيادة ارتفاع البطاقة في الموبايل لتتسع للنص والصورة */
+            .card {
+                min-height: 380px; 
+                container-type: normal; 
+            }
+            
+            /* جعل الكلمة في الأعلى بحجم عملاق */
+            .word-overlay {
+                width: 100%; /* العرض بالكامل */
+                right: 0;
+                top: 5%; /* مسافة بسيطة من الأعلى */
+                height: 50%; /* تأخذ النصف العلوي فقط */
+                font-size: 28vw; /* حجم عملاق */
+                align-items: flex-start; /* محاذاة للأعلى */
+            }
+
+            /* توسيع مساحة الرسم في الموبايل لتغطي كل البطاقة استعداداً للذكاء الاصطناعي (المستطيل الوهمي) */
+            .drawingCanvas {
+                width: 100%;
+            }
+
+            /* جعل الصور في الأسفل وبحجم كبير */
+            .custom-icon {
+                top: auto; 
+                bottom: 5%; 
+                transform: none; 
+            }
+            
+            .img-honey { 
+                max-width: 40%; max-height: 45%; 
+                right: 15%; 
+            }
+            .img-fish { 
+                max-width: 50%; max-height: 40%; 
+                left: 10%; 
+                transform: scaleX(-1); 
+            }
+            .img-cup { 
+                max-width: 35%; max-height: 45%; 
+                right: 15%; 
+            }
+            .img-majlis { 
+                max-width: 45%; max-height: 40%; 
+                left: 10%; 
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar-container">
+        <div class="toolbar">
+            <div class="question-text">أُلَوِّنُ:</div>
+
+            <div class="colors-group">
+                <button class="color-btn active" style="background: #ff4757;" onclick="setColor(this, '#ff4757')"></button>
+                <button class="color-btn" style="background: #1e90ff;" onclick="setColor(this, '#1e90ff')"></button>
+                <button class="color-btn" style="background: #2ed573;" onclick="setColor(this, '#2ed573')"></button>
+                <button class="color-btn" style="background: #ffa502;" onclick="setColor(this, '#ffa502')"></button>
+                <button class="color-btn" style="background: #9c27b0;" onclick="setColor(this, '#9c27b0')"></button>
+            </div>
+
+            <button class="reset-btn" onclick="clearAllCanvases()">مسح 🔄</button>
+        </div>
+    </div>
+
+    <div class="cards-grid">
+
+        <!-- البطاقة الأولى: عسلٌ -->
+        <div class="card border-green">
+            <canvas class="drawingCanvas"></canvas>
+            <!-- 🌟 تم تصحيح الامتداد هنا إلى 2.png -->
+            <img src="2.png" class="custom-icon img-honey" alt="عسل">
+            
+            <div class="word-overlay mask-layer">
+                <div class="word-bounds">
+                    <span class="mask-solid">عَ&zwj;</span><span class="mask-hollow">&zwj;سَ&zwj;</span><span class="mask-solid">&zwj;لٌ</span>
+                </div>
+            </div>
+            <div class="word-overlay text-layer">
+                <div class="word-bounds target-bounds">
+                    <span class="solid-letter">عَ&zwj;</span><span class="hollow-letter">&zwj;سَ&zwj;</span><span class="solid-letter">&zwj;لٌ</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- البطاقة الثانية: سمكةٌ -->
+        <div class="card border-blue">
+            <canvas class="drawingCanvas"></canvas>
+            <img src="1.png" class="custom-icon img-fish" alt="سمكة">
+            
+            <div class="word-overlay mask-layer">
+                <div class="word-bounds">
+                    <span class="mask-hollow">سَ&zwj;</span><span class="mask-solid">&zwj;مَكَةٌ</span>
+                </div>
+            </div>
+            <div class="word-overlay text-layer">
+                <div class="word-bounds target-bounds">
+                    <span class="hollow-letter">سَ&zwj;</span><span class="solid-letter">&zwj;مَكَةٌ</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- البطاقة الثالثة: كأسٌ -->
+        <div class="card border-orange">
+            <canvas class="drawingCanvas"></canvas>
+            <img src="4.png" class="custom-icon img-cup" alt="كأس">
+
+            <div class="word-overlay mask-layer">
+                <div class="word-bounds">
+                    <span class="mask-solid">كَأْ</span><span class="mask-hollow">سٌ</span>
+                </div>
+            </div>
+            <div class="word-overlay text-layer">
+                <div class="word-bounds target-bounds">
+                    <span class="solid-letter">كَأْ</span><span class="hollow-letter">سٌ</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- البطاقة الرابعة: مجلسٌ -->
+        <div class="card border-pink">
+            <canvas class="drawingCanvas"></canvas>
+            <img src="3.png" class="custom-icon img-majlis" alt="مجلس">
+
+            <div class="word-overlay mask-layer">
+                <div class="word-bounds">
+                    <span class="mask-solid">مَجْلِ&zwj;</span><span class="mask-hollow">&zwj;سٌ</span>
+                </div>
+            </div>
+            <div class="word-overlay text-layer">
+                <div class="word-bounds target-bounds">
+                    <span class="solid-letter">مَجْلِ&zwj;</span><span class="hollow-letter">&zwj;سٌ</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const canvases = document.querySelectorAll('.drawingCanvas');
+        let currentColor = '#ff4757'; 
+        let brushSize = 35; 
+        let isDrawing = false;
+        let currentCanvas = null;
+        let currentCtx = null;
+
+        function initCanvases() {
+            canvases.forEach(canvas => {
+                const card = canvas.parentElement;
+                canvas.width = canvas.clientWidth;
+                canvas.height = canvas.clientHeight;
+
+                const ctx = canvas.getContext('2d');
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // ===================================
+                // 1. أحداث الماوس (للكمبيوتر)
+                // ===================================
+                canvas.addEventListener('mousedown', (e) => startPosition(e, canvas, ctx));
+                canvas.addEventListener('mouseup', endPosition);
+                canvas.addEventListener('mousemove', (e) => draw(e, canvas, ctx));
+                canvas.addEventListener('mouseleave', endPosition);
+
+                // ===================================
+                // 2. أحداث اللمس الذكية (للموبايل) - المستطيل الوهمي
+                // ===================================
+                canvas.addEventListener('touchstart', (e) => { 
+                    const touch = e.touches[0];
+                    const wordBounds = card.querySelector('.target-bounds').getBoundingClientRect();
+                    const padding = 20; 
+
+                    if (
+                        touch.clientX >= (wordBounds.left - padding) &&
+                        touch.clientX <= (wordBounds.right + padding) &&
+                        touch.clientY >= (wordBounds.top - padding) &&
+                        touch.clientY <= (wordBounds.bottom + padding)
+                    ) {
+                        e.preventDefault(); 
+                        startPosition(e, canvas, ctx); 
+                    } else {
+                        isDrawing = false; 
+                    }
+                }, { passive: false });
+                
+                canvas.addEventListener('touchend', endPosition);
+                
+                canvas.addEventListener('touchmove', (e) => { 
+                    if (isDrawing) {
+                        e.preventDefault(); 
+                        draw(e, canvas, ctx); 
+                    }
+                }, { passive: false });
+            });
+        }
+
+        function startPosition(e, canvas, ctx) {
+            isDrawing = true;
+            currentCanvas = canvas;
+            currentCtx = ctx;
+            draw(e, canvas, ctx);
+        }
+
+        function endPosition() {
+            isDrawing = false;
+            if (currentCtx) {
+                currentCtx.beginPath(); 
+            }
+            currentCanvas = null;
+            currentCtx = null;
+        }
+
+        function draw(e, canvas, ctx) {
+            if (!isDrawing || canvas !== currentCanvas) return;
+
+            let clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            let clientY = e.clientY || (e.touches && e.touches[0].clientY);
+
+            const rect = canvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            ctx.lineWidth = brushSize;
+            ctx.strokeStyle = currentColor;
+
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+
+        function setColor(btn, color) {
+            currentColor = color;
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function clearAllCanvases() {
+            canvases.forEach(canvas => {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            });
+        }
+
+        window.addEventListener('load', initCanvases);
+        window.addEventListener('resize', initCanvases);
+    </script>
+
+</body>
+</html>
